@@ -4,9 +4,6 @@ import { extractDOMSnapshot } from './dom-extractor';
 import { executeAction } from './action-executor';
 import { updateWidget, toggleWidget } from './overlay';
 import { speak, stop as stopTTS } from '../voice/tts';
-import {
-  pickFirstProduct, selectFirstSize, addToCart, clickViewCart, clickCheckout,
-} from './uniqlo-flow';
 
 /**
  * Handle messages from the service worker.
@@ -30,6 +27,11 @@ export function handleServiceWorkerMessage(
     }
 
     case 'UPDATE_WIDGET': {
+      console.log('[PhiaBuy CS] UPDATE_WIDGET received:', {
+        status: message.state.status,
+        hasExtensionImageUrl: !!message.state.extensionImageUrl,
+        extensionImageUrl: message.state.extensionImageUrl,
+      });
       updateWidget(message.state);
       sendResponse({ ok: true });
       return false;
@@ -73,11 +75,6 @@ export function handleServiceWorkerMessage(
       return false;
     }
 
-    case 'LOAD_IFRAME': {
-      updateWidget({ iframeUrl: message.url });
-      sendResponse({ ok: true });
-      return false;
-    }
 
     case 'STOP_SESSION': {
       // Stop TTS and dispatch event so the widget cleans up voice resources
@@ -85,29 +82,6 @@ export function handleServiceWorkerMessage(
       window.dispatchEvent(new CustomEvent('phiabuy-stop-session'));
       sendResponse({ ok: true });
       return false;
-    }
-
-    case 'RUN_UNIQLO_STEP': {
-      const run = async () => {
-        switch (message.step) {
-          case 'pick_product': return pickFirstProduct();
-          case 'select_size': return selectFirstSize();
-          case 'add_to_cart': return addToCart();
-          case 'click_view_cart': return clickViewCart();
-          case 'click_checkout': return clickCheckout();
-          default: return { success: false, detail: `Unknown step: ${(message as { step: string }).step}` };
-        }
-      };
-      run().then((r) => {
-        sendResponse({ type: 'ACTION_RESULT', success: r.success, detail: r.detail });
-      }).catch((err) => {
-        sendResponse({
-          type: 'ACTION_RESULT',
-          success: false,
-          detail: err instanceof Error ? err.message : 'Uniqlo step failed',
-        });
-      });
-      return true; // async
     }
 
     default: {

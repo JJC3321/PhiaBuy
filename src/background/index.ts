@@ -75,13 +75,16 @@ chrome.storage.onChanged.addListener((changes, area) => {
   }
 });
 
-// ── Extension icon click → open options if no API keys ──
+// ── Extension icon click → show overlay ──
 
 chrome.action.onClicked.addListener(async (tab) => {
   // Show overlay and start voice detection in the current tab
+  // Note: Extension image is fetched AFTER user gives a command, not before
   if (tab.id) {
     safeSendMessageTab(tab.id, { type: 'TOGGLE_OVERLAY' });
     safeSendMessageTab(tab.id, { type: 'START_LISTENING' });
+    // Send current state to the widget (without image - will be set after user command)
+    safeSendMessageTab(tab.id, { type: 'UPDATE_WIDGET', state: getState() });
   }
 });
 

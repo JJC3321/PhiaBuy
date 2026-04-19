@@ -223,11 +223,15 @@ function pickString(obj: Record<string, unknown>, ...keys: string[]): string | n
 }
 
 function parseCheckoutResult(payload: unknown): ZoCheckoutResult {
+  console.log('[PhiaBuy ZoClient] parseCheckoutResult raw payload:', JSON.stringify(payload, null, 2));
   if (!payload || typeof payload !== 'object') {
+    console.log('[PhiaBuy ZoClient] Payload is null or not an object');
     return { checkoutUrl: null, sessionId: null, screenshot: null };
   }
   const obj = payload as Record<string, unknown>;
   const nested = (obj.result ?? obj.data) as Record<string, unknown> | undefined;
+  console.log('[PhiaBuy ZoClient] Parsed nested:', nested);
+  console.log('[PhiaBuy ZoClient] Looking for screenshot in fields:', Object.keys(obj));
 
   const checkoutUrl =
     pickString(obj, 'checkout_url', 'checkoutUrl', 'url') ??
@@ -244,11 +248,18 @@ function parseCheckoutResult(payload: unknown): ZoCheckoutResult {
     ? `data:image/png;base64,${screenshot}`
     : screenshot;
 
-  return {
+  const result = {
     checkoutUrl: checkoutUrl && /^https?:/i.test(checkoutUrl) ? checkoutUrl : null,
     sessionId,
     screenshot: normalizedScreenshot,
   };
+  console.log('[PhiaBuy ZoClient] parseCheckoutResult result:', {
+    checkoutUrl: result.checkoutUrl,
+    sessionId: result.sessionId,
+    hasScreenshot: !!result.screenshot,
+    screenshotType: result.screenshot?.startsWith('data:') ? 'data-url' : result.screenshot?.startsWith('http') ? 'http-url' : 'other',
+  });
+  return result;
 }
 
 /**

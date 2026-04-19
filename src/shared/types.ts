@@ -30,11 +30,8 @@ export interface SessionState {
   taskPlan: TaskPlan | null;
   // Multi-site comparison results
   comparisonResult: ComparisonResult | null;
-  // Embedded store iframe URL (null = no iframe)
-  iframeUrl: string | null;
-  // Data URL (or remote URL) of the checkout screenshot Zo returned — shown in
-  // the overlay while awaiting the second voice confirmation.
-  checkoutScreenshot: string | null;
+  // Image URL from the Zo endpoint (/api/extension-image) — displayed in overlay
+  extensionImageUrl: string | null;
 }
 
 export interface ConversationMessage {

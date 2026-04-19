@@ -37,20 +37,8 @@ export interface ToggleOverlayMessage {
   type: 'TOGGLE_OVERLAY';
 }
 
-export interface LoadIframeMessage {
-  type: 'LOAD_IFRAME';
-  url: string | null;
-}
-
 export interface StopSessionMessage {
   type: 'STOP_SESSION';
-}
-
-export type UniqloStep = 'pick_product' | 'select_size' | 'add_to_cart' | 'click_view_cart' | 'click_checkout';
-
-export interface RunUniqloStepMessage {
-  type: 'RUN_UNIQLO_STEP';
-  step: UniqloStep;
 }
 
 export type SWToCSMessage =
@@ -62,9 +50,7 @@ export type SWToCSMessage =
   | StopListeningMessage
   | SpeakMessage
   | ToggleOverlayMessage
-  | LoadIframeMessage
-  | StopSessionMessage
-  | RunUniqloStepMessage;
+  | StopSessionMessage;
 
 // ── Messages: Content Script → Service Worker ──
 

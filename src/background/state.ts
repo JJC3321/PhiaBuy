@@ -16,8 +16,7 @@ function createDefaultState(): SessionState {
     error: null,
     taskPlan: null,
     comparisonResult: null,
-    iframeUrl: null,
-    checkoutScreenshot: null,
+    extensionImageUrl: null,
   };
 }
 
@@ -68,14 +67,8 @@ export function setComparisonResult(result: ComparisonResult | null): void {
   persistState();
 }
 
-export function setIframeUrl(url: string | null): void {
-  currentState.iframeUrl = url;
-  currentState.lastActivityAt = Date.now();
-  persistState();
-}
-
-export function setCheckoutScreenshot(screenshot: string | null): void {
-  currentState.checkoutScreenshot = screenshot;
+export function setExtensionImageUrl(url: string | null): void {
+  currentState.extensionImageUrl = url;
   currentState.lastActivityAt = Date.now();
   persistState();
 }
@@ -163,9 +156,9 @@ export async function restoreState(): Promise<void> {
     const result = await chrome.storage.session.get(STORAGE_KEY_SESSION);
     if (result[STORAGE_KEY_SESSION]) {
       currentState = result[STORAGE_KEY_SESSION] as SessionState;
-      // Clear stale iframe URL if no active session
+      // Clear stale extension image if no active session
       if (currentState.status === 'idle' || currentState.status === 'done') {
-        currentState.iframeUrl = null;
+        currentState.extensionImageUrl = null;
       }
       return;
     }
@@ -176,9 +169,9 @@ export async function restoreState(): Promise<void> {
     const result = await chrome.storage.local.get(STORAGE_KEY_SESSION);
     if (result[STORAGE_KEY_SESSION]) {
       currentState = result[STORAGE_KEY_SESSION] as SessionState;
-      // Clear stale iframe URL if no active session
+      // Clear stale extension image if no active session
       if (currentState.status === 'idle' || currentState.status === 'done') {
-        currentState.iframeUrl = null;
+        currentState.extensionImageUrl = null;
       }
     }
   } catch {

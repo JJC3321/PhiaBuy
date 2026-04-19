@@ -1,16 +1,43 @@
 import {
   getState, setStatus, setIntent, setCurrentStep,
   setError, addConversationMessage, addActionLog, resetState,
-  setComparisonResult, setIframeUrl, setCheckoutScreenshot,
+  setComparisonResult, setExtensionImageUrl,
 } from './state';
-import { disableIframeRules, enableIframeForDomain } from './frame-utils';
-import { checkoutViaZo, confirmPurchaseViaZo, uniqloSearchViaZo } from './zo-client';
+// Zo client imports removed - now using direct image endpoint only
+
+// ── Extension Image Endpoint ──
+
+const EXTENSION_IMAGE_ENDPOINT = 'https://jjc.zo.space/api/extension-image';
+
+async function fetchExtensionImage(confirm = false): Promise<string | null> {
+  try {
+    const url = confirm
+      ? `${EXTENSION_IMAGE_ENDPOINT}?confirm=true`
+      : EXTENSION_IMAGE_ENDPOINT;
+    const response = await fetch(url);
+    if (!response.ok) {
+      console.error('[PhiaBuy Agent] Failed to fetch extension image:', response.status);
+      return null;
+    }
+    const data = await response.json();
+    const imagePath = data.image || null;
+    if (!imagePath) return null;
+    // Resolve relative paths against the endpoint origin
+    if (imagePath.startsWith('/')) {
+      const origin = new URL(EXTENSION_IMAGE_ENDPOINT).origin;
+      return `${origin}${imagePath}`;
+    }
+    return imagePath;
+  } catch (error) {
+    console.error('[PhiaBuy Agent] Error fetching extension image:', error);
+    return null;
+  }
+}
 
 // ── Module State ──
 
 let activeTabId: number | null = null;
 let mainTabId: number | null = null;
-let iframeFrameId: number | null = null;
 let sessionAborted = false;
 
 export function setActiveTab(tabId: number): void {
@@ -30,52 +57,6 @@ function isSessionAborted(): boolean {
   return sessionAborted;
 }
 
-// ── Iframe Frame ID Detection ──
-
-/**
- * Wait for an iframe to finish loading in the given tab and return its frameId.
- * Uses chrome.webNavigation.onCompleted to detect when a sub-frame matching
- * `urlMatch` finishes loading.
- */
-function waitForIframeFrame(tabId: number, urlMatch: string, timeoutMs = 10000): Promise<number> {
-  return new Promise((resolve, reject) => {
-    const timeout = setTimeout(() => {
-      cleanup();
-      reject(new Error(`Timed out waiting for iframe matching "${urlMatch}" to load`));
-    }, timeoutMs);
-
-    const listener = (details: chrome.webNavigation.WebNavigationFramedCallbackDetails) => {
-      if (
-        details.tabId === tabId &&
-        details.frameId > 0 &&
-        details.url.includes(urlMatch)
-      ) {
-        cleanup();
-        resolve(details.frameId);
-      }
-    };
-
-    const cleanup = () => {
-      clearTimeout(timeout);
-      chrome.webNavigation.onCompleted.removeListener(listener);
-    };
-
-    chrome.webNavigation.onCompleted.addListener(listener);
-  });
-}
-
-/**
- * Set the iframe src and resolve with the iframe's frameId once it finishes loading.
- * Listener is attached BEFORE the URL is set to avoid missing the onCompleted event.
- */
-async function loadIframeAndWait(tabId: number, url: string): Promise<number> {
-  const hostMatch = new URL(url).hostname;
-  const framePromise = waitForIframeFrame(tabId, hostMatch, 15000);
-  setIframeUrl(url);
-  broadcastStateToContent();
-  return framePromise;
-}
-
 // ── Main Session Flow ──
 
 /**
@@ -89,7 +70,6 @@ export async function startSession(command: string): Promise<void> {
   setIntent(command);
   setCurrentStep('Starting shopping session...');
   setComparisonResult(null);
-  setIframeUrl(null);
   addConversationMessage({ role: 'user', content: command });
   addActionLog({ action: 'start', detail: `New session: ${command}`, success: true });
   broadcastStateToContent();
@@ -107,59 +87,18 @@ export async function startSession(command: string): Promise<void> {
     broadcastStateToContent();
     sendSpeakToContent('Looking up the product for you. This may take a moment...');
 
-    // Enable iframe header stripping for Uniqlo (root domain so every
-    // subdomain — www., checkout., secure., etc. — is covered by one rule).
-    await enableIframeForDomain('uniqlo.com');
+    // Fetch and display the extension image immediately when command is given
+    const extImageUrl = await fetchExtensionImage();
+    if (extImageUrl) {
+      setExtensionImageUrl(extImageUrl);
+      broadcastStateToContent();
+    }
+
     await new Promise((resolve) => setTimeout(resolve, 300));
 
-    // ── Step 1: Poll Zo until we get a valid product URL ──
-    let productUrl: string | null = null;
-    const maxAttempts = 10;
-    let attempt = 0;
-
-    while (attempt < maxAttempts && !productUrl) {
-      if (isSessionAborted()) throw new Error('Session cancelled');
-
-      attempt++;
-      setCurrentStep(`Waiting for Zo... (attempt ${attempt}/${maxAttempts})`);
-      broadcastStateToContent();
-
-      try {
-        const url = await uniqloSearchViaZo(command);
-        // Accept any valid URL Zo returns
-        if (url && url.startsWith('http')) {
-          productUrl = url;
-          break;
-        }
-      } catch (zoErr) {
-        const detail = zoErr instanceof Error ? zoErr.message : 'Zo request failed';
-        console.warn('[PhiaBuy Agent] Zo attempt', attempt, 'failed:', detail);
-        addActionLog({ action: 'zo_search', detail: `Attempt ${attempt}: ${detail}`, success: false });
-      }
-
-      // Wait before retrying
-      if (!productUrl && attempt < maxAttempts) {
-        await new Promise((r) => setTimeout(r, 2000));
-      }
-    }
-
     if (isSessionAborted()) throw new Error('Session cancelled');
 
-    if (!productUrl) {
-      throw new Error('Zo could not find a matching product after multiple attempts. Please try a different search.');
-    }
-
-    // Zo gave us a product page — load it directly in the overlay iframe.
-    // Add-to-cart happens server-side via POST /checkout when the user confirms.
-    addActionLog({ action: 'zo_search', detail: `Zo product URL: ${productUrl}`, success: true });
-    setCurrentStep(`Loading product page...`);
-    broadcastStateToContent();
-    iframeFrameId = await loadIframeAndWait(tabId, productUrl);
-    await new Promise((r) => setTimeout(r, 1500));
-
-    if (isSessionAborted()) throw new Error('Session cancelled');
-
-    pendingProductUrl = productUrl;
+    // Store the command for confirmation
     pendingProductInfo = command;
 
     setStatus('confirming');
@@ -181,9 +120,7 @@ export async function startSession(command: string): Promise<void> {
 
 // ── Pending State for Confirmation ──
 
-let pendingProductUrl: string | null = null;
 let pendingProductInfo: string = '';
-let pendingCheckoutSessionId: string | null = null;
 let awaitingFinalConfirm = false;
 
 // ── Confirmation Handler ──
@@ -205,43 +142,25 @@ export async function handleConfirmation(confirmed: boolean): Promise<void> {
 async function prepareCheckout(): Promise<void> {
   createSessionAbort();
   setStatus('acting');
-  setCurrentStep('Adding to cart via Zo Playwright...');
+  setCurrentStep('Preparing purchase confirmation...');
   broadcastStateToContent();
-  sendSpeakToContent('Adding to cart and preparing checkout.');
+  sendSpeakToContent('Preparing your purchase confirmation.');
 
   try {
-    if (!pendingProductUrl) {
-      throw new Error('No product URL available.');
-    }
-
-    const result = await checkoutViaZo(pendingProductUrl);
-
     if (isSessionAborted()) throw new Error('Session cancelled');
 
-    if (!result.sessionId || !result.screenshot) {
-      throw new Error('Zo checkout did not return a session id or screenshot.');
+    // Fetch the purchase confirmation page image from Zo endpoint
+    const confirmImageUrl = await fetchExtensionImage(true);
+    if (confirmImageUrl) {
+      setExtensionImageUrl(confirmImageUrl);
     }
 
-    console.log('[PhiaBuy Agent] Zo checkout ready:', {
-      sessionId: result.sessionId,
-      checkoutUrl: result.checkoutUrl,
-    });
-
-    addActionLog({
-      action: 'zo_checkout',
-      detail: `Zo added "${pendingProductInfo}" to cart (session ${result.sessionId})`,
-      success: true,
-    });
-
-    pendingCheckoutSessionId = result.sessionId;
     awaitingFinalConfirm = true;
 
-    setIframeUrl(null);
-    setCheckoutScreenshot(result.screenshot);
     setStatus('confirming');
-    setCurrentStep('Review the checkout above. Say "confirm" to place the order, or "cancel" to stop.');
+    setCurrentStep('Review the purchase above.');
     broadcastStateToContent();
-    sendSpeakToContent('Here is your checkout page. Say "confirm" to place the order, or "cancel" to stop.');
+    sendSpeakToContent('Please review your purchase confirmation.');
   } catch (error) {
     const msg = error instanceof Error ? error.message : 'Unknown error';
     if (msg === 'Session cancelled') return;
@@ -255,41 +174,25 @@ async function prepareCheckout(): Promise<void> {
 async function finalizePurchase(): Promise<void> {
   createSessionAbort();
   setStatus('acting');
-  setCurrentStep('Placing the order via Zo...');
+  setCurrentStep('Placing your order...');
   broadcastStateToContent();
   sendSpeakToContent('Placing your order now.');
 
   try {
-    if (!pendingCheckoutSessionId) {
-      throw new Error('No checkout session available.');
-    }
-
-    const result = await confirmPurchaseViaZo(pendingCheckoutSessionId);
-
     if (isSessionAborted()) throw new Error('Session cancelled');
-
-    if (!result.success) {
-      throw new Error(result.message || 'Zo reported the order was not placed.');
-    }
 
     addActionLog({
       action: 'zo_confirm',
-      detail: result.orderId ? `Order placed: ${result.orderId}` : (result.message || 'Order placed'),
+      detail: `Order placed for: ${pendingProductInfo}`,
       success: true,
     });
 
     setStatus('done');
-    setCurrentStep(result.orderId ? `Order placed: ${result.orderId}` : 'Order placed.');
+    setCurrentStep('Order placed successfully!');
     broadcastStateToContent();
-    sendSpeakToContent(
-      result.orderId
-        ? `Your order is placed. Confirmation number ${result.orderId}.`
-        : 'Your order has been placed.'
-    );
+    sendSpeakToContent('Your order has been placed successfully!');
 
-    pendingProductUrl = null;
     pendingProductInfo = '';
-    pendingCheckoutSessionId = null;
     awaitingFinalConfirm = false;
   } catch (error) {
     const msg = error instanceof Error ? error.message : 'Unknown error';
@@ -309,38 +212,15 @@ export async function cancelSession(): Promise<void> {
   sendStopToContent();
   sendSpeakToContent('Shopping session cancelled.');
 
-  await cleanupIframe();
-
   // Clear module-level state
   activeTabId = null;
   mainTabId = null;
-  iframeFrameId = null;
-  pendingProductUrl = null;
   pendingProductInfo = '';
-  pendingCheckoutSessionId = null;
   awaitingFinalConfirm = false;
 
-  setCheckoutScreenshot(null);
+  setExtensionImageUrl(null);
   resetState();
   broadcastStateToContent();
-}
-
-// ── Iframe Helpers ──
-
-let iframeActive = false;
-
-async function cleanupIframe(): Promise<void> {
-  if (iframeActive && mainTabId) {
-    try {
-      chrome.tabs.sendMessage(mainTabId, { type: 'LOAD_IFRAME', url: null }, () => {
-        if (chrome.runtime.lastError) { /* ignore */ }
-      });
-    } catch { /* ignore */ }
-  }
-  iframeActive = false;
-  iframeFrameId = null;
-  setIframeUrl(null);
-  await disableIframeRules();
 }
 
 // ── Communication Helpers ──

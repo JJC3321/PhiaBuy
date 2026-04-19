@@ -215,39 +215,14 @@ function getWidgetStyles(): string {
       flex: 1 1 auto;
       min-height: 0;
       height: 100%;
+      width: 100%;
       border-radius: 12px;
-      overflow: hidden;
-      background: #fff;
-      position: relative;
-    }
-
-    .store-iframe {
-      position: absolute;
-      top: 0;
-      left: 0;
-      width: 100%;
-      height: 100%;
-      border: none;
-      display: block;
-    }
-
-    .checkout-screenshot {
-      width: 100%;
-      height: 100%;
-      object-fit: contain;
-      background: #fff;
-      display: block;
-    }
-
-    .panel-body.has-iframe {
-      display: flex;
-      flex-direction: column;
-      flex: 1 1 auto;
-      min-height: 0;
-      height: 100%;
       padding: 0;
       overflow: hidden;
       position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
     }
 
     /* ── Status bar overlay when iframe is active ── */
@@ -626,6 +601,23 @@ function getWidgetStyles(): string {
       background: rgba(239, 68, 68, 0.08);
       border: 1px solid rgba(239, 68, 68, 0.15);
       border-radius: 12px;
+    }
+
+    /* ── Extension Image from Endpoint ── */
+    .extension-image-container {
+      display: flex;
+      justify-content: center;
+      padding: 16px 20px 0;
+    }
+
+    .extension-image {
+      width: 100%;
+      height: 100%;
+      max-width: 100%;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
+      object-fit: contain;
     }
   `;
 }

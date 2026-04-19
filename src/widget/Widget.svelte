@@ -38,8 +38,14 @@
   export let comparisonResult: ComparisonResult | null = null;
   export let visible: boolean = false;
   export let cartItems: CartItem[] = [];
-  export let iframeUrl: string | null = null;
-  export let checkoutScreenshot: string | null = null;
+  export let extensionImageUrl: string | null = null;
+
+  // Debug: log when extensionImageUrl changes
+  $: console.log('[PhiaBuy Widget] Extension image updated:', {
+    hasExtensionImage: !!extensionImageUrl,
+    extensionImageUrl,
+    status,
+  });
 
   // Local UI state
   let partialTranscript = '';
@@ -232,8 +238,7 @@
       error = response.state.error || null;
       comparisonResult = response.state.comparisonResult || null;
       cartItems = response.state.cartItems || [];
-      iframeUrl = response.state.iframeUrl || null;
-      checkoutScreenshot = response.state.checkoutScreenshot || null;
+      extensionImageUrl = response.state.extensionImageUrl || null;
 
       // If session is active, tell the overlay to show itself
       if (status !== 'idle') {
@@ -243,7 +248,7 @@
   });
 </script>
 
-<div class="phiabuy-overlay" class:iframe-active={!!iframeUrl || !!checkoutScreenshot}>
+<div class="phiabuy-overlay" class:iframe-active={!!extensionImageUrl}>
   <!-- Header -->
   <div class="panel-header">
     <h3>PhiaBuy</h3>
@@ -254,11 +259,11 @@
     </button>
   </div>
 
-  <div class="panel-body" class:has-iframe={!!iframeUrl || !!checkoutScreenshot}>
-    <!-- Zo-rendered checkout screenshot - shown while awaiting final confirm -->
-    {#if checkoutScreenshot}
+  <div class="panel-body" class:has-iframe={!!extensionImageUrl}>
+    <!-- Extension image from Zo endpoint -->
+    {#if extensionImageUrl}
       <div class="iframe-container">
-        <img class="checkout-screenshot" src={checkoutScreenshot} alt="Checkout preview" />
+        <img class="extension-image" src={extensionImageUrl} alt="Extension preview" />
       </div>
       {#if status !== 'idle'}
         <div class="iframe-status-bar">
@@ -274,38 +279,6 @@
             {/if}
           {:else if status === 'done'}
             {currentStep || 'Order placed.'}
-          {:else if status === 'error'}
-            <span class="error-text">Error: {error || 'Unknown error'}</span>
-          {/if}
-        </div>
-      {/if}
-    {:else if iframeUrl}
-      <div class="iframe-container">
-        <iframe
-          src={iframeUrl}
-          title="Store page"
-          sandbox="allow-scripts allow-forms allow-same-origin allow-top-navigation-by-user-activation"
-          allow="payment"
-          class="store-iframe"
-        ></iframe>
-      </div>
-      <!-- Status overlay bar when iframe is active -->
-      {#if status !== 'idle'}
-        <div class="iframe-status-bar">
-          {#if status === 'listening'}
-            <span class="spinner"></span> Listening...
-          {:else if status === 'processing'}
-            <span class="spinner"></span> Thinking...
-          {:else if status === 'acting'}
-            <span class="spinner"></span> Working...
-            {#if currentStep}
-              <span class="step-text">{currentStep}</span>
-            {/if}
-          {:else if status === 'confirming'}
-            Waiting for confirmation...
-            {#if currentStep}
-              <span class="step-text">{currentStep}</span>
-            {/if}
           {:else if status === 'error'}
             <span class="error-text">Error: {error || 'Unknown error'}</span>
           {/if}
