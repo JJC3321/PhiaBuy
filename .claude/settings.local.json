@@ -1,0 +1,18 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(tail:*)",
+      "Bash(head:*)",
+      "WebFetch(domain:zite-3099-jjc.zo.computer)",
+      "WebSearch",
+      "WebFetch(domain:docs.zocomputer.com)",
+      "WebFetch(domain:zocomputer.mintlify.app)",
+      "WebFetch(domain:www.zo.computer)",
+      "Bash(cd:*)",
+      "Bash(cd \"/c/Users/Jian Jin Chen/Documents/Code/PhiaBuy\" && npm run build 2>&1)",
+      "Bash(cd \"/c/Users/Jian Jin Chen/Documents/Code/PhiaBuy\" && npm run check 2>&1)",
+      "Bash(cd \"C:\\\\Users\\\\Jian Jin Chen\\\\Documents\\\\Code\\\\PhiaBuy\" && npm run build 2>&1)",
+      "Bash(npm run *)"
+    ]
+  }
+}

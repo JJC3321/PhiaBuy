@@ -1,0 +1,35 @@
+node_modules/
+dist/
+.vite/
+*.local
+.DS_Store
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Environment files
+.env
+.env.local
+.env.*.local
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Chrome extension packaging
+*.zip
+*.crx
+*.pem
+
+# Coverage
+.coverage/
+coverage/
+
+# TypeScript build info
+*.tsbuildinfo
